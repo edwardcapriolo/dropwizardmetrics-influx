@@ -63,7 +63,7 @@ public class TestKeyValueMetricMeasurementTransformer {
 		Map<String, String> tags = keyValueTransformer.tags(metricName);
 
 		assertThat(tags, notNullValue());
-		assertThat(tags.entrySet().size(), is(1));
+		assertThat(tags.size(), is(1));
 		assertThat(tags, hasEntry("server", "actarus"));
 	}
 
@@ -94,7 +94,7 @@ public class TestKeyValueMetricMeasurementTransformer {
 		Map<String, String> tags = keyValueTransformer.tags(metricName);
 
 		assertThat(tags, notNullValue());
-		assertThat(tags.entrySet().size(), is(n));
+		assertThat(tags.size(), is(n));
 	}
 
 	@Test
@@ -114,7 +114,7 @@ public class TestKeyValueMetricMeasurementTransformer {
 		Map<String, String> tags = keyValueTransformer.tags(metricName);
 
 		assertThat(tags, notNullValue());
-		assertThat(tags.entrySet().size(), is(nMinusOne));
+		assertThat(tags.size(), is(nMinusOne));
 	}
 
 	@Test

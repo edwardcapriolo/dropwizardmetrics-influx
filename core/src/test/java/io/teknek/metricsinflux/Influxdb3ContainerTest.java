@@ -1,7 +1,12 @@
 package io.teknek.metricsinflux;
 
+import io.dropwizard.metrics5.Gauge;
+import io.dropwizard.metrics5.Histogram;
+import io.dropwizard.metrics5.Meter;
+import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.ScheduledReporter;
+import io.dropwizard.metrics5.Timer;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.DockerClientFactory;
@@ -38,6 +43,16 @@ public class Influxdb3ContainerTest {
 
             MetricRegistry registry = new MetricRegistry();
             registry.counter("smoke.counter").inc();
+            registry.registerGauge(taggedMetricName("tagged.gauge", "gauge"), (Gauge<Integer>) () -> 42);
+            registry.counter(taggedMetricName("tagged.counter", "counter")).inc();
+            Meter meter = registry.meter(taggedMetricName("tagged.meter", "meter"));
+            meter.mark(3);
+            Histogram histogram = registry.histogram(taggedMetricName("tagged.histogram", "histogram"));
+            histogram.update(11);
+            histogram.update(12);
+            Timer timer = registry.timer(taggedMetricName("tagged.timer", "timer"));
+            timer.update(25, TimeUnit.MILLISECONDS);
+
             ScheduledReporter reporter = InfluxdbReporter.forRegistry(registry)
                     .protocol(new HttpInfluxdbProtocol("http", host, port, null, null, "recommend"))
                     .withAutoCreateDB(false)
@@ -49,7 +64,35 @@ public class Influxdb3ContainerTest {
 
             String query = query(baseUrl, "recommend", "SELECT * FROM \"smoke.counter\" WHERE time > now() - INTERVAL '10 minutes'");
             assertTrue(query.contains("\"count\":1"), query);
+
+            assertTaggedMetric(baseUrl, "recommend", "tagged.gauge", "gauge", "\"value\":42");
+            assertTaggedMetric(baseUrl, "recommend", "tagged.counter", "counter", "\"count\":1");
+            assertTaggedMetric(baseUrl, "recommend", "tagged.meter", "meter", "\"count\":3");
+            assertTaggedMetric(baseUrl, "recommend", "tagged.histogram", "histogram", "\"count\":2");
+            assertTaggedMetric(baseUrl, "recommend", "tagged.timer", "timer", "\"count\":1");
         }
+    }
+
+    private MetricName taggedMetricName(String measurement, String metricType) {
+        return MetricName.build(measurement).tagged(
+                "suite", "native_tags",
+                "metric_type", metricType,
+                "cluster", "cluster-xyz"
+        );
+    }
+
+    private void assertTaggedMetric(String baseUrl, String database, String measurement,
+                                    String metricType, String expectedField)
+            throws IOException, InterruptedException {
+        String result = query(baseUrl, database, "SELECT * FROM \"" + measurement + "\" "
+                + "WHERE suite = 'native_tags' "
+                + "AND metric_type = '" + metricType + "' "
+                + "AND cluster = 'cluster-xyz' "
+                + "AND time > now() - INTERVAL '10 minutes'");
+        assertTrue(result.contains("\"suite\":\"native_tags\""), result);
+        assertTrue(result.contains("\"metric_type\":\"" + metricType + "\""), result);
+        assertTrue(result.contains("\"cluster\":\"cluster-xyz\""), result);
+        assertTrue(result.contains(expectedField), result);
     }
 
     private void createDatabase(String baseUrl, String database) throws IOException, InterruptedException {

@@ -53,13 +53,15 @@ public class MeasurementReporterTest {
 	}
 
 	@Test
-	public void reportingTaggedMetricNameDiscardsMetric() {
+	public void reportingTaggedMetricNameGeneratesOneLineWithTags() {
 		Counter counter = new Counter();
 		counter.inc();
 
 		reporter.report(SortedMaps.<MetricName, Gauge<?>>empty(), singleton(MetricName.build("counter").tagged("tag", "value"), counter), SortedMaps.<MetricName, Histogram>empty(), SortedMaps.<MetricName, Meter>empty(), SortedMaps.<MetricName, Timer>empty());
 
-		assertThat(sender.getFrames().size(), is(0));
+		assertThat(sender.getFrames().size(), is(1));
+		assertThat(sender.getFrames().get(0), startsWith("counter,tag=value"));
+		assertThat(sender.getFrames().get(0), containsString("count=1i"));
 	}
 
 	@Test

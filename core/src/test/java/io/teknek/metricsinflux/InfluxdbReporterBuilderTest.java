@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.collection.IsMapContaining.hasEntry;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -122,6 +123,27 @@ public class InfluxdbReporterBuilderTest {
 
 		ScheduledReporter reporter = builder.build();
 		assertThat(reporter, notNullValue());
+	}
+
+	@Test
+	public void builder_api_with_default_tag_provider() {
+		AtomicInteger calls = new AtomicInteger();
+
+		Builder builder = InfluxdbReporter
+				.forRegistry(registry)
+				.withAutoCreateDB(false)
+				.withDefaultTagProvider(() -> {
+					calls.incrementAndGet();
+					return Map.of("cluster", "tuna", "zone", "us-central1-a");
+				})
+				.protocol(new HttpInfluxdbProtocol());
+
+		ScheduledReporter reporter = builder.build();
+
+		assertThat(reporter, notNullValue());
+		assertThat(calls.get(), is(1));
+		assertThat(builder.tags, hasEntry("cluster", "tuna"));
+		assertThat(builder.tags, hasEntry("zone", "us-central1-a"));
 	}
 
 	@Test

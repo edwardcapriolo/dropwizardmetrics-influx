@@ -61,35 +61,35 @@ public class MeasurementReporter extends ScheduledReporter{
 			if (!isValidMetricName(entry.getKey())) {
 				continue;
 			}
-			sender.send(fromGauge(entry.getKey().getKey(), entry.getValue(), timestamp));
+			sender.send(fromGauge(entry.getKey(), entry.getValue(), timestamp));
 		}
 
 		for (Map.Entry<MetricName, Counter> entry : counters.entrySet()) {
 			if (!isValidMetricName(entry.getKey())) {
 				continue;
 			}
-			sender.send(fromCounter(entry.getKey().getKey(), entry.getValue(), timestamp));
+			sender.send(fromCounter(entry.getKey(), entry.getValue(), timestamp));
 		}
 
 		for (Map.Entry<MetricName, Histogram> entry : histograms.entrySet()) {
 			if (!isValidMetricName(entry.getKey())) {
 				continue;
 			}
-			sender.send(fromHistogram(entry.getKey().getKey(), entry.getValue(), timestamp));
+			sender.send(fromHistogram(entry.getKey(), entry.getValue(), timestamp));
 		}
 
 		for (Map.Entry<MetricName, Meter> entry : meters.entrySet()) {
 			if (!isValidMetricName(entry.getKey())) {
 				continue;
 			}
-			sender.send(fromMeter(entry.getKey().getKey(), entry.getValue(), timestamp));
+			sender.send(fromMeter(entry.getKey(), entry.getValue(), timestamp));
 		}
 
 		for (Map.Entry<MetricName, Timer> entry : timers.entrySet()) {
 			if (!isValidMetricName(entry.getKey())) {
 				continue;
 			}
-			sender.send(fromTimer(entry.getKey().getKey(), entry.getValue(), timestamp));
+			sender.send(fromTimer(entry.getKey(), entry.getValue(), timestamp));
 		}
 
 		sender.flush();
@@ -100,26 +100,46 @@ public class MeasurementReporter extends ScheduledReporter{
 			LOGGER.warn("Discarding metric with blank name: {}", metricName);
 			return false;
 		}
-		if (!metricName.getTags().isEmpty()) {
-			LOGGER.warn("Discarding metric '{}' because tagged MetricName instances are not supported by this reporter", metricName);
-			return false;
-		}
 		if (!SAFE_METRIC_NAME.matcher(metricName.getKey()).matches()) {
 			LOGGER.warn("Discarding metric '{}' because the name contains unsupported line protocol characters", metricName.getKey());
 			return false;
 		}
+		for (Map.Entry<String, String> tag : metricName.getTags().entrySet()) {
+			if (!isValidTag(tag.getKey(), tag.getValue())) {
+				LOGGER.warn("Discarding metric '{}' because tag '{}={}' is not valid line protocol", metricName, tag.getKey(), tag.getValue());
+				return false;
+			}
+		}
 		return true;
 	}
 
-	private Measure fromTimer(String metricName, Timer t, long timestamp) {
+	private static boolean isValidTag(String key, String value) {
+		return key != null && !key.isBlank()
+				&& value != null && !value.isBlank()
+				&& !key.contains("\n") && !key.contains("\r")
+				&& !value.contains("\n") && !value.contains("\r");
+	}
+
+	private Map<String, String> tags(MetricName metricName) {
+		Map<String, String> tags = new HashMap<String, String>(baseTags);
+		Map<String, String> transformedTags = transformer.tags(metricName.getKey());
+		if (transformedTags != null) {
+			tags.putAll(transformedTags);
+		}
+		tags.putAll(metricName.getTags());
+		return tags;
+	}
+
+	private String measurementName(MetricName metricName) {
+		return transformer.measurementName(metricName.getKey());
+	}
+
+	private Measure fromTimer(MetricName metricName, Timer t, long timestamp) {
 		Snapshot snapshot = t.getSnapshot();
 
-		Map<String, String> tags = new HashMap<String, String>(baseTags);
-		tags.putAll(transformer.tags(metricName));
-
-		Measure measure = new Measure(transformer.measurementName(metricName))
+		Measure measure = new Measure(measurementName(metricName))
 				.timestamp(timestamp)
-				.addTag(tags)
+				.addTag(tags(metricName))
 				.addValue("count", snapshot.size())
 				.addValue("min", convertDuration(snapshot.getMin()))
 				.addValue("max", convertDuration(snapshot.getMax()))
@@ -139,13 +159,10 @@ public class MeasurementReporter extends ScheduledReporter{
 		return measure;
 	}
 
-	private Measure fromMeter(String metricName, Meter mt, long timestamp) {
-		Map<String, String> tags = new HashMap<String, String>(baseTags);
-		tags.putAll(transformer.tags(metricName));
-
-		Measure measure = new Measure(transformer.measurementName(metricName))
+	private Measure fromMeter(MetricName metricName, Meter mt, long timestamp) {
+		Measure measure = new Measure(measurementName(metricName))
 				.timestamp(timestamp)
-				.addTag(tags)
+				.addTag(tags(metricName))
 				.addValue("count", mt.getCount())
 				.addValue("one-minute", convertRate(mt.getOneMinuteRate()))
 				.addValue("five-minute", convertRate(mt.getFiveMinuteRate()))
@@ -154,15 +171,12 @@ public class MeasurementReporter extends ScheduledReporter{
 		return measure;
 	}
 
-	private Measure fromHistogram(String metricName, Histogram h, long timestamp) {
+	private Measure fromHistogram(MetricName metricName, Histogram h, long timestamp) {
 		Snapshot snapshot = h.getSnapshot();
 
-		Map<String, String> tags = new HashMap<String, String>(baseTags);
-		tags.putAll(transformer.tags(metricName));
-
-		Measure measure = new Measure(transformer.measurementName(metricName))
+		Measure measure = new Measure(measurementName(metricName))
 				.timestamp(timestamp)
-				.addTag(tags)
+				.addTag(tags(metricName))
 				.addValue("count", snapshot.size())
 				.addValue("min", snapshot.getMin())
 				.addValue("max", snapshot.getMax())
@@ -177,26 +191,20 @@ public class MeasurementReporter extends ScheduledReporter{
 		return measure;
 	}
 
-	private Measure fromCounter(String metricName, Counter c, long timestamp) {
-		Map<String, String> tags = new HashMap<String, String>(baseTags);
-		tags.putAll(transformer.tags(metricName));
-
-		Measure measure = new Measure(transformer.measurementName(metricName))
+	private Measure fromCounter(MetricName metricName, Counter c, long timestamp) {
+		Measure measure = new Measure(measurementName(metricName))
 				.timestamp(timestamp)
-				.addTag(tags)
+				.addTag(tags(metricName))
 				.addValue("count", c.getCount());
 
 		return measure;
 	}
 
 	@SuppressWarnings("rawtypes")
-	private Measure fromGauge(String metricName, Gauge g, long timestamp) {
-		Map<String, String> tags = new HashMap<String, String>(baseTags);
-		tags.putAll(transformer.tags(metricName));
-
-		Measure measure = new Measure(transformer.measurementName(metricName))
+	private Measure fromGauge(MetricName metricName, Gauge g, long timestamp) {
+		Measure measure = new Measure(measurementName(metricName))
 				.timestamp(timestamp)
-				.addTag(tags);
+				.addTag(tags(metricName));
 		Object o = g.getValue();
 
 		if (o == null) {

@@ -1,11 +1,10 @@
 
 package io.teknek.metricsinflux;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import io.dropwizard.metrics5.Clock;
 import io.dropwizard.metrics5.MetricFilter;
@@ -24,6 +23,9 @@ import io.teknek.metricsinflux.v08.Influxdb;
 import io.teknek.metricsinflux.v08.InfluxdbHttp;
 import io.teknek.metricsinflux.v08.InfluxdbUdp;
 import io.teknek.metricsinflux.v08.ReporterV08;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 /**
  * A reporter which publishes metric values to a InfluxDB server.
@@ -33,6 +35,7 @@ import io.teknek.metricsinflux.v08.ReporterV08;
  */
 public class InfluxdbReporter  {
 
+	private static final Logger LOGGER = LoggerFactory.getLogger(InfluxdbReporter.class);
 	enum InfluxdbCompatibilityVersions {
 		V08, LATEST;
 	}
@@ -64,6 +67,7 @@ public class InfluxdbReporter  {
 		private MetricFilter filter;
 		private boolean skipIdleMetrics;
 		private ScheduledExecutorService executor;
+		private List<Supplier<Map<String,String>>> tagProviders = new ArrayList<>();
 
 		@VisibilityIncreasedForTests InfluxdbCompatibilityVersions influxdbVersion;
 		@VisibilityIncreasedForTests InfluxdbProtocol protocol;
@@ -175,6 +179,23 @@ public class InfluxdbReporter  {
 		public ScheduledReporter build() {
 			ScheduledReporter reporter;
 
+			tagProviders.forEach(p -> {
+				try {
+					Map<String, String> providedTags = p.get();
+					if (providedTags == null) {
+						return;
+					}
+					providedTags.forEach((key, value) -> {
+						try {
+							tag(key, value);
+						} catch (RuntimeException e){
+							LOGGER.warn("Problem with tag {}={}", key, value, e);
+						}
+					});
+				} catch (RuntimeException e) {
+					LOGGER.warn("Problem with tag provider {}", p, e);
+				}
+			});
 			switch (influxdbVersion) {
 			case V08:
 				Influxdb influxdb = buildInfluxdb();
@@ -233,6 +254,16 @@ public class InfluxdbReporter  {
 			Miscellaneous.requireNotEmptyParameter(tagKey, "tag");
 			Miscellaneous.requireNotEmptyParameter(tagValue, "value");
 			tags.put(tagKey, tagValue);
+			return this;
+		}
+
+		/**
+		 * Registers a provider for default tags resolved when the reporter is built.
+		 * @param tagProvider supplies default tags, cannot be null
+		 */
+		public Builder withDefaultTagProvider(Supplier<Map<String, String>> tagProvider) {
+			Objects.requireNonNull(tagProvider, "given tagProvider cannot be null");
+			tagProviders.add(tagProvider);
 			return this;
 		}
 
