@@ -25,5 +25,11 @@
 			<artifactId>slf4j-api</artifactId>
 			<version>${slf4j.version}</version>
 		</dependency>
+		<dependency>
+			<groupId>io.dropwizard.metrics5</groupId>
+			<artifactId>metrics-jvm</artifactId>
+			<version>${metrics.version}</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 </project>

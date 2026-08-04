@@ -43,13 +43,36 @@ public class MeasurementReporterTest {
 	}
 
 	@Test
-	public void reportingInvalidMetricNameDiscardsMetric() {
+	public void reportingMetricNameWithNewlineDiscardsMetric() {
+		Counter counter = new Counter();
+		counter.inc();
+
+		reporter.report(SortedMaps.<MetricName, Gauge<?>>empty(), singleton(MetricName.build("bad\nmetric"), counter), SortedMaps.<MetricName, Histogram>empty(), SortedMaps.<MetricName, Meter>empty(), SortedMaps.<MetricName, Timer>empty());
+
+		assertThat(sender.getFrames().size(), is(0));
+	}
+
+	@Test
+	public void reportingJvmMemoryPoolNameWithSingleQuotesGeneratesOneLine() {
+		Counter counter = new Counter();
+		counter.inc();
+
+		String metricName = "jvm.memory.pools.CodeHeap-'non-nmethods'.committed";
+		reporter.report(SortedMaps.<MetricName, Gauge<?>>empty(), singleton(MetricName.build(metricName), counter), SortedMaps.<MetricName, Histogram>empty(), SortedMaps.<MetricName, Meter>empty(), SortedMaps.<MetricName, Timer>empty());
+
+		assertThat(sender.getFrames().size(), is(1));
+		assertThat(sender.getFrames().get(0), startsWith(metricName));
+	}
+
+	@Test
+	public void reportingMetricNameWithSpaceEscapesMeasurementName() {
 		Counter counter = new Counter();
 		counter.inc();
 
 		reporter.report(SortedMaps.<MetricName, Gauge<?>>empty(), singleton(MetricName.build("bad metric"), counter), SortedMaps.<MetricName, Histogram>empty(), SortedMaps.<MetricName, Meter>empty(), SortedMaps.<MetricName, Timer>empty());
 
-		assertThat(sender.getFrames().size(), is(0));
+		assertThat(sender.getFrames().size(), is(1));
+		assertThat(sender.getFrames().get(0), startsWith("bad\\ metric"));
 	}
 
 	@Test

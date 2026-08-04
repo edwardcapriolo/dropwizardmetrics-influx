@@ -7,6 +7,7 @@ import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.ScheduledReporter;
 import io.dropwizard.metrics5.Timer;
+import io.dropwizard.metrics5.jvm.MemoryUsageGaugeSet;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.DockerClientFactory;
@@ -52,6 +53,7 @@ public class Influxdb3ContainerTest {
             histogram.update(12);
             Timer timer = registry.timer(taggedMetricName("tagged.timer", "timer"));
             timer.update(25, TimeUnit.MILLISECONDS);
+            registry.registerAll(MetricName.build("jvm.memory"), new MemoryUsageGaugeSet());
 
             ScheduledReporter reporter = InfluxdbReporter.forRegistry(registry)
                     .protocol(new HttpInfluxdbProtocol("http", host, port, null, null, "recommend"))
@@ -70,6 +72,7 @@ public class Influxdb3ContainerTest {
             assertTaggedMetric(baseUrl, "recommend", "tagged.meter", "meter", "\"count\":3");
             assertTaggedMetric(baseUrl, "recommend", "tagged.histogram", "histogram", "\"count\":2");
             assertTaggedMetric(baseUrl, "recommend", "tagged.timer", "timer", "\"count\":1");
+            assertJvmMemoryPoolMetric(baseUrl, "recommend", "jvm.memory.pools.CodeHeap-'non-nmethods'.committed");
         }
     }
 
@@ -93,6 +96,13 @@ public class Influxdb3ContainerTest {
         assertTrue(result.contains("\"metric_type\":\"" + metricType + "\""), result);
         assertTrue(result.contains("\"cluster\":\"cluster-xyz\""), result);
         assertTrue(result.contains(expectedField), result);
+    }
+
+    private void assertJvmMemoryPoolMetric(String baseUrl, String database, String measurement)
+            throws IOException, InterruptedException {
+        String result = query(baseUrl, database, "SELECT * FROM \"" + measurement + "\" "
+                + "WHERE time > now() - INTERVAL '10 minutes'");
+        assertTrue(result.contains("\"value\":"), result);
     }
 
     private void createDatabase(String baseUrl, String database) throws IOException, InterruptedException {
