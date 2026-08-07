@@ -8,6 +8,9 @@
 
 		<!-- dependency versions -->
 		<metrics.version>5.0.7</metrics.version>
+		<codahale.metrics.version>4.2.19</codahale.metrics.version>
+		<spark.version>3.5.8</spark.version>
+		<scala.major>2.12</scala.major>
 		<junit.jupiter.version>5.14.1</junit.jupiter.version>
 		<hamcrest.version>1.3</hamcrest.version>
 		<guava.version>33.5.0-jre</guava.version>
@@ -35,6 +38,8 @@
 
 	<modules>
 		<module>core</module>
+		<module>core4</module>
+		<module>spark</module>
 		<module>gcp</module>
 	</modules>
 

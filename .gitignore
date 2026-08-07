@@ -17,3 +17,10 @@ target/
 log/
 pom.xml.versionsBackup
 **/pom.xml.versionsBackup
+
+# Spark local-cluster test artifacts
+spark/work/
+spark/assembly/
+spark/spark-warehouse/
+spark/metastore_db/
+spark-metric-names.txt
