@@ -42,6 +42,22 @@ class MeasurementReporterTest {
         });
     }
 
+    @Test
+    void reportAcceptsJvmCodeHeapMetricName() {
+        MetricRegistry registry = new MetricRegistry();
+        String metricName = "jvm.memory.pools.CodeHeap-'non-nmethods'.committed";
+        registry.counter(metricName).inc();
+        ListSender sender = new ListSender();
+
+        MeasurementReporter reporter = new MeasurementReporter(sender, registry, MetricFilter.ALL,
+                TimeUnit.SECONDS, TimeUnit.MILLISECONDS, new FixedClock(1234L),
+                Map.of(), MetricMeasurementTransformer.NOOP);
+
+        reporter.report();
+
+        assertTrue(hasMeasure(sender.measures, new ExpectedMeasure(metricName, "count", "1i")));
+    }
+
     private record ExpectedMeasure(String name, String field, String value) {
     }
 
