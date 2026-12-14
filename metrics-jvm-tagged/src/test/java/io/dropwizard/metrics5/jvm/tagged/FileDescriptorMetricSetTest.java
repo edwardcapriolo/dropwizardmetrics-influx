@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 import java.lang.management.ManagementFactory;
 
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FileDescriptorMetricSetTest {
@@ -19,13 +18,14 @@ class FileDescriptorMetricSetTest {
         MetricRegistry registry = new MetricRegistry();
         registry.registerAll(MetricName.build("jvm.fd"), new FileDescriptorMetricSet());
 
-        assertTrue(registry.getMetrics().keySet().stream().anyMatch(name ->
-                assertFileDescriptorName(name)));
+        assertTrue(hasStatistic(registry, "used"));
+        assertTrue(hasStatistic(registry, "total"));
+        assertTrue(hasStatistic(registry, "usage"));
     }
 
-    private boolean assertFileDescriptorName(MetricName name) {
-        assertEquals("jvm.fd", name.getKey());
-        assertEquals("usage", name.getTags().get("statistic"));
-        return true;
+    private boolean hasStatistic(MetricRegistry registry, String statistic) {
+        return registry.getMetrics().keySet().stream().anyMatch(name ->
+                "jvm.fd".equals(name.getKey())
+                        && statistic.equals(name.getTags().get("statistic")));
     }
 }
