@@ -38,6 +38,7 @@
 
 	<modules>
 		<module>core</module>
+		<module>metrics-jvm-tagged</module>
 		<module>core4</module>
 		<module>spark</module>
 		<module>gcp</module>

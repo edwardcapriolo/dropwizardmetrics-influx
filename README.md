@@ -5,6 +5,8 @@ InfluxDB line protocol reporter for Dropwizard Metrics 5.
 ## Modules
 
 - `core`: reporter implementation and measurement transformation support.
+- `metrics-jvm-tagged`: JVM metric sets for Dropwizard Metrics 5 that use tags
+  for InfluxDB-friendly dimensions. See [`metrics-jvm-tagged/README.md`](metrics-jvm-tagged/README.md).
 - `core4`: reporter implementation for Codahale Metrics 4, reusing `core` protocol and line protocol serialization.
 - `spark`: Spark metrics sink for Spark 3.5.x, backed by `core4`. See [`spark/README.md`](spark/README.md).
 
