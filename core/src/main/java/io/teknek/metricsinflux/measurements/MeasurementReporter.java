@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 
 import io.dropwizard.metrics5.Clock;
 import io.dropwizard.metrics5.Counter;
@@ -25,7 +24,6 @@ import org.slf4j.LoggerFactory;
 
 public class MeasurementReporter extends ScheduledReporter{
 	private static final Logger LOGGER = LoggerFactory.getLogger(MeasurementReporter.class);
-	private static final Pattern SAFE_METRIC_NAME = Pattern.compile("[A-Za-z0-9_./:-]+");
 
 	private final Sender sender;
 	private final Clock clock;
@@ -100,7 +98,7 @@ public class MeasurementReporter extends ScheduledReporter{
 			LOGGER.warn("Discarding metric with blank name: {}", metricName);
 			return false;
 		}
-		if (!SAFE_METRIC_NAME.matcher(metricName.getKey()).matches()) {
+		if (metricName.getKey().contains("\n") || metricName.getKey().contains("\r")) {
 			LOGGER.warn("Discarding metric '{}' because the name contains unsupported line protocol characters", metricName.getKey());
 			return false;
 		}
