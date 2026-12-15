@@ -40,42 +40,44 @@ public class MemoryUsageGaugeSet implements MetricSet {
 
         for (MemoryPoolMXBean pool : pools) {
             String name = pool.getName();
-            addGauge(metrics, TaggedNames.pool(name, "init"), () -> pool.getUsage().getInit());
-            addGauge(metrics, TaggedNames.pool(name, "used"), () -> pool.getUsage().getUsed());
-            addGauge(metrics, TaggedNames.pool(name, "max"), () -> pool.getUsage().getMax());
-            addGauge(metrics, TaggedNames.pool(name, "committed"), () -> pool.getUsage().getCommitted());
-            addRatio(metrics, TaggedNames.pool(name, "usage"), () -> pool.getUsage());
+            addGauge(metrics, TaggedNames.pool(name, "init"), () -> (double) pool.getUsage().getInit());
+            addGauge(metrics, TaggedNames.pool(name, "used"), () -> (double) pool.getUsage().getUsed());
+            addGauge(metrics, TaggedNames.pool(name, "max"), () -> (double) pool.getUsage().getMax());
+            addGauge(metrics, TaggedNames.pool(name, "committed"), () -> (double) pool.getUsage().getCommitted());
+            addRatio(metrics, TaggedNames.measurement("usage", "pool", name, "statistic", "usage"),
+                    () -> pool.getUsage());
             if (pool.getCollectionUsage() != null) {
                 addGauge(metrics, TaggedNames.pool(name, "used-after-gc"),
-                        () -> pool.getCollectionUsage().getUsed());
+                        () -> (double) pool.getCollectionUsage().getUsed());
             }
         }
         return Collections.unmodifiableMap(metrics);
     }
 
     private void addTotalUsage(Map<MetricName, Metric> metrics) {
-        addGauge(metrics, TaggedNames.area("total", "init"), () ->
-                memory.getHeapMemoryUsage().getInit() + memory.getNonHeapMemoryUsage().getInit());
-        addGauge(metrics, TaggedNames.area("total", "used"), () ->
-                memory.getHeapMemoryUsage().getUsed() + memory.getNonHeapMemoryUsage().getUsed());
-        addGauge(metrics, TaggedNames.area("total", "committed"), () ->
-                memory.getHeapMemoryUsage().getCommitted() + memory.getNonHeapMemoryUsage().getCommitted());
+        addGauge(metrics, TaggedNames.area("total", "init"), () -> (double)
+                (memory.getHeapMemoryUsage().getInit() + memory.getNonHeapMemoryUsage().getInit()));
+        addGauge(metrics, TaggedNames.area("total", "used"), () -> (double)
+                (memory.getHeapMemoryUsage().getUsed() + memory.getNonHeapMemoryUsage().getUsed()));
+        addGauge(metrics, TaggedNames.area("total", "committed"), () -> (double)
+                (memory.getHeapMemoryUsage().getCommitted() + memory.getNonHeapMemoryUsage().getCommitted()));
         addGauge(metrics, TaggedNames.area("total", "max"), () -> {
             long nonHeapMax = memory.getNonHeapMemoryUsage().getMax();
-            return nonHeapMax == -1 ? -1 : memory.getHeapMemoryUsage().getMax() + nonHeapMax;
+            return (double) (nonHeapMax == -1 ? -1 : memory.getHeapMemoryUsage().getMax() + nonHeapMax);
         });
     }
 
     private void addUsage(Map<MetricName, Metric> metrics, String area,
                           java.util.function.Supplier<MemoryUsage> usageSupplier) {
-        addGauge(metrics, TaggedNames.area(area, "init"), () -> usageSupplier.get().getInit());
-        addGauge(metrics, TaggedNames.area(area, "used"), () -> usageSupplier.get().getUsed());
-        addGauge(metrics, TaggedNames.area(area, "max"), () -> usageSupplier.get().getMax());
-        addGauge(metrics, TaggedNames.area(area, "committed"), () -> usageSupplier.get().getCommitted());
-        addRatio(metrics, TaggedNames.area(area, "usage"), usageSupplier);
+        addGauge(metrics, TaggedNames.area(area, "init"), () -> (double) usageSupplier.get().getInit());
+        addGauge(metrics, TaggedNames.area(area, "used"), () -> (double) usageSupplier.get().getUsed());
+        addGauge(metrics, TaggedNames.area(area, "max"), () -> (double) usageSupplier.get().getMax());
+        addGauge(metrics, TaggedNames.area(area, "committed"), () -> (double) usageSupplier.get().getCommitted());
+        addRatio(metrics, TaggedNames.measurement("usage", "area", area, "statistic", "usage"),
+                usageSupplier);
     }
 
-    private void addGauge(Map<MetricName, Metric> metrics, MetricName name, Gauge<Long> gauge) {
+    private void addGauge(Map<MetricName, Metric> metrics, MetricName name, Gauge<Double> gauge) {
         metrics.put(name, gauge);
     }
 

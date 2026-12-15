@@ -22,6 +22,14 @@ final class TaggedNames {
         return MetricName.build("").tagged("statistic", statistic);
     }
 
+    static MetricName measurement(String measurement, String... tags) {
+        MetricName name = MetricName.build(measurement);
+        for (int i = 0; i < tags.length; i += 2) {
+            name = name.tagged(tags[i], tags[i + 1]);
+        }
+        return name;
+    }
+
     static MetricName state(String state) {
         return MetricName.build("").tagged("state", state, "statistic", "count");
     }

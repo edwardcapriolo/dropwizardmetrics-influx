@@ -25,9 +25,9 @@ public class FileDescriptorMetricSet implements MetricSet {
     @Override
     public Map<MetricName, Metric> getMetrics() {
         Map<MetricName, Metric> metrics = new HashMap<>();
-        metrics.put(TaggedNames.statistic("usage"), gauge);
-        metrics.put(TaggedNames.statistic("used"), (io.dropwizard.metrics5.Gauge<Long>) () -> used());
-        metrics.put(TaggedNames.statistic("total"), (io.dropwizard.metrics5.Gauge<Long>) () -> total());
+        metrics.put(TaggedNames.measurement("usage", "statistic", "usage"), gauge);
+        metrics.put(TaggedNames.statistic("used"), (io.dropwizard.metrics5.Gauge<Double>) () -> (double) used());
+        metrics.put(TaggedNames.statistic("total"), (io.dropwizard.metrics5.Gauge<Double>) () -> (double) total());
         return Map.copyOf(metrics);
     }
 

@@ -18,14 +18,14 @@ class FileDescriptorMetricSetTest {
         MetricRegistry registry = new MetricRegistry();
         registry.registerAll(MetricName.build("jvm.fd"), new FileDescriptorMetricSet());
 
-        assertTrue(hasStatistic(registry, "used"));
-        assertTrue(hasStatistic(registry, "total"));
-        assertTrue(hasStatistic(registry, "usage"));
+        assertTrue(hasMetric(registry, "jvm.fd", "used"));
+        assertTrue(hasMetric(registry, "jvm.fd", "total"));
+        assertTrue(hasMetric(registry, "jvm.fd.usage", "usage"));
     }
 
-    private boolean hasStatistic(MetricRegistry registry, String statistic) {
+    private boolean hasMetric(MetricRegistry registry, String measurement, String statistic) {
         return registry.getMetrics().keySet().stream().anyMatch(name ->
-                "jvm.fd".equals(name.getKey())
+                measurement.equals(name.getKey())
                         && statistic.equals(name.getTags().get("statistic")));
     }
 }

@@ -88,16 +88,18 @@ public class HttpInlinerSender extends QueueableSender {
 			wr.close();
 
 			int responseCode = con.getResponseCode();
+			InputStream responseStream = responseCode >= HttpURLConnection.HTTP_BAD_REQUEST
+					? con.getErrorStream() : con.getInputStream();
 
 			switch (responseCode) {
 			case HttpURLConnection.HTTP_NO_CONTENT:
 				LOGGER.debug("{} Measures sent to {}://{}:{}", measures.size(), writeURL.getProtocol(), writeURL.getHost(), writeURL.getPort());
 				break;
 			case HttpURLConnection.HTTP_OK:
-				LOGGER.info("{} Measures sent to {}://{}:{} but not saved by infludb, reason:\n{}", measures.size(), writeURL.getProtocol(), writeURL.getHost(), writeURL.getPort(), Miscellaneous.readFrom(con.getInputStream()));
+				LOGGER.info("{} Measures sent to {}://{}:{} but not saved by infludb, reason:\n{}", measures.size(), writeURL.getProtocol(), writeURL.getHost(), writeURL.getPort(), Miscellaneous.readFrom(responseStream));
 				break;
 			default:
-				LOGGER.info("failed to send {} Measures to {}://{}:{}, HTTP CODE received: {}\n", measures.size(), writeURL.getProtocol(), writeURL.getHost(), writeURL.getPort(), responseCode,  Miscellaneous.readFrom(con.getInputStream()));
+				LOGGER.info("failed to send {} Measures to {}://{}:{}, HTTP CODE received: {}\n{}", measures.size(), writeURL.getProtocol(), writeURL.getHost(), writeURL.getPort(), responseCode, Miscellaneous.readFrom(responseStream));
 				break;
 			}
 
