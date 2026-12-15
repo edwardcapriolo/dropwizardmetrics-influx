@@ -28,7 +28,8 @@ import io.teknek.metricsinflux.serialization.line.Inliner;
 
 public class HttpInlinerSender extends QueueableSender {
 	private final static Logger LOGGER = LoggerFactory.getLogger(HttpInlinerSender.class);
-	private static int MAX_MEASURES_IN_SINGLE_POST = 5000;
+	private static final int DEFAULT_MAX_MEASURES_IN_SINGLE_POST = 5000;
+	private static final long DEFAULT_BLACKLIST_TTL_MILLIS = TimeUnit.MINUTES.toMillis(5);
 	private final URL writeURL;
 	private final Inliner inliner;
 	private final long connectTimeout;
@@ -36,7 +37,11 @@ public class HttpInlinerSender extends QueueableSender {
 	private final SSLContext sslContext;
 
 	public HttpInlinerSender(HttpInfluxdbProtocol protocol) {
-		super(MAX_MEASURES_IN_SINGLE_POST);
+		this(protocol, DEFAULT_MAX_MEASURES_IN_SINGLE_POST, DEFAULT_BLACKLIST_TTL_MILLIS);
+	}
+
+	public HttpInlinerSender(HttpInfluxdbProtocol protocol, int maxMeasuresInSinglePost, long blacklistTtlMillis) {
+		super(maxMeasuresInSinglePost, blacklistTtlMillis, System::currentTimeMillis);
 		URL toJoin;
 
 		inliner = new Inliner(TimeUnit.MILLISECONDS);
@@ -97,10 +102,10 @@ public class HttpInlinerSender extends QueueableSender {
 				break;
 			case HttpURLConnection.HTTP_OK:
 				LOGGER.info("{} Measures sent to {}://{}:{} but not saved by infludb, reason:\n{}", measures.size(), writeURL.getProtocol(), writeURL.getHost(), writeURL.getPort(), Miscellaneous.readFrom(responseStream));
-				break;
+				return false;
 			default:
-				LOGGER.info("failed to send {} Measures to {}://{}:{}, HTTP CODE received: {}\n{}", measures.size(), writeURL.getProtocol(), writeURL.getHost(), writeURL.getPort(), responseCode, Miscellaneous.readFrom(responseStream));
-				break;
+				LOGGER.error("failed to send {} Measures to {}://{}:{}, HTTP CODE received: {}\n{}", measures.size(), writeURL.getProtocol(), writeURL.getHost(), writeURL.getPort(), responseCode, Miscellaneous.readFrom(responseStream));
+				return false;
 			}
 
 			return true;

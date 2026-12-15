@@ -7,6 +7,8 @@ import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.ScheduledReporter;
 import io.dropwizard.metrics5.Timer;
+import io.teknek.metricsinflux.measurements.HttpInlinerSender;
+import io.teknek.metricsinflux.measurements.Measure;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.DockerClientFactory;
@@ -70,6 +72,43 @@ public class Influxdb3ContainerTest {
             assertTaggedMetric(baseUrl, "recommend", "tagged.meter", "meter", "\"count\":3");
             assertTaggedMetric(baseUrl, "recommend", "tagged.histogram", "histogram", "\"count\":2");
             assertTaggedMetric(baseUrl, "recommend", "tagged.timer", "timer", "\"count\":1");
+        }
+    }
+
+    @Test
+    public void rejectsIntegerThenDoubleForSameFieldAndBlacklistsTheMetric() throws Exception {
+        Assumptions.assumeTrue(DockerClientFactory.instance().isDockerAvailable(), "Docker is not available");
+
+        try (GenericContainer<?> influx = new GenericContainer<>(DockerImageName.parse("influxdb:3.10.0-core"))
+                .withExposedPorts(8181)
+                .withCommand("influxdb3", "serve", "--node-id=local", "--object-store=file", "--data-dir=/tmp/influxdb3", "--without-auth")
+                .waitingFor(Wait.forHttp("/health").forPort(8181).withStartupTimeout(Duration.ofSeconds(60)))) {
+            influx.start();
+            String host = influx.getHost();
+            int port = influx.getMappedPort(8181);
+            String baseUrl = "http://" + host + ":" + port;
+            String database = "conflict_test";
+            createDatabase(baseUrl, database);
+
+            HttpInlinerSender sender = new HttpInlinerSender(
+                    new HttpInfluxdbProtocol("http", host, port, null, null, database), 1, 60_000);
+
+            sender.send(new Measure("same_measurement", 5));
+            sender.flush();
+
+            sender.send(new Measure("same_measurement", 5.5));
+            sender.flush();
+
+            String result = query(baseUrl, database,
+                    "SELECT * FROM \"same_measurement\" WHERE time > now() - INTERVAL '10 minutes'");
+            assertTrue(result.contains("\"value\":5"), result);
+            org.junit.jupiter.api.Assertions.assertFalse(result.contains("5.5"), result);
+
+            sender.send(new Measure("same_measurement", 5.5));
+            sender.flush();
+            String afterBlacklist = query(baseUrl, database,
+                    "SELECT * FROM \"same_measurement\" WHERE time > now() - INTERVAL '10 minutes'");
+            assertTrue(afterBlacklist.equals(result), afterBlacklist);
         }
     }
 
