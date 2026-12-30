@@ -13,11 +13,11 @@
 		<scala.major>2.13</scala.major>
 		<junit.jupiter.version>5.14.1</junit.jupiter.version>
 		<hamcrest.version>1.3</hamcrest.version>
-		<guava.version>33.5.0-jre</guava.version>
+		<guava.version>33.8.0-jre</guava.version>
 		<slf4j.version>2.0.17</slf4j.version>
 		<mockito.version>5.20.0</mockito.version>
 		<testcontainers.version>2.0.5</testcontainers.version>
-		<google-cloud-core.version>2.71.0</google-cloud-core.version>
+		<google-cloud-core.version>2.84.0</google-cloud-core.version>
 
 		<!-- plugin versions -->
 		<maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
